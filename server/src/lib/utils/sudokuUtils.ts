@@ -463,12 +463,19 @@ export function buildAllSudokuRestrictions(): SudokuRestriction[] {
 }
 
 /**
+ * @brief Pokémon IDs that share a PokeAPI evolution chain via breeding (Phione/Manaphy)
+ *        without actually evolving from one another.
+ */
+export const NON_EVOLVING_CHAIN_IDS = new Set<number>([489, 490]); // Phione, Manaphy
+
+/**
  * @brief Evaluates whether a given Pokémon satisfies a single SudokuRestriction
  */
 export function doesPokemonMatchRestriction(pokemon: PokemonEntry, restriction: SudokuRestriction): boolean {
     const id = Number(pokemon.id);
-    const stage = pokemon.parsedEvolutionChain?.stage ?? 1;
-    const evolvesFromId = pokemon.parsedEvolutionChain?.evolvesFromId ?? null;
+    const isNonEvolvingChain = NON_EVOLVING_CHAIN_IDS.has(id);
+    const stage = isNonEvolvingChain ? 1 : (pokemon.parsedEvolutionChain?.stage ?? 1);
+    const evolvesFromId = isNonEvolvingChain ? null : (pokemon.parsedEvolutionChain?.evolvesFromId ?? null);
 
     switch (restriction.category) {
         case 'region': {
