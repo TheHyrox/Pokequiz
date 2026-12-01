@@ -240,7 +240,7 @@
                 gameMode: 'daily',
                 gridSize: 3,
                 unlimitedGuesses: false,
-                guessLimit: 10,
+                guessLimit: 12,
                 hasTimeLimit: false,
                 softLockGuard: true,
                 uniquePokemonOnly: true,

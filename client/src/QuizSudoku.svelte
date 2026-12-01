@@ -16,6 +16,7 @@
     import PokedexMiniCardModal from '../components/quiz/PokedexMiniCardModal.svelte';
     import SudokuGrid from '../components/quiz/SudokuGrid.svelte';
     import SudokuPokemonSearchModal from '../components/quiz/SudokuPokemonSearchModal.svelte';
+    import SudokuCellSolutionsModal from '../components/quiz/SudokuCellSolutionsModal.svelte';
     import Toast from '../components/Toast.svelte';
     import { getLabel, type LabelKey } from './lib/translations';
     import { createToastHandlers } from './lib/toastUtils';
@@ -53,6 +54,7 @@
 
     // Active cell modal state
     let activeCellModal: { row: number; col: number } | null = null;
+    let inspectSolutionsModal: { row: number; col: number } | null = null;
     let selectedPokedexPokemon: { id: number; name: string } | null = null;
 
     // Timer state
@@ -70,6 +72,12 @@
     $: usedPokemonIds = new Set<number>(
         cells.flatMap(row => row.filter(c => c.isValid === true && c.pokemonId !== null).map(c => c.pokemonId as number))
     );
+    $: canInspectSolutions = isGameOver && !hasWon && !settings.unlimitedGuesses;
+    $: pokemonByIdMap = new Map(allPokemonList.map(p => [p.id, p]));
+    $: inspectValidPokemonList = inspectSolutionsModal && board
+        ? (board.cellValidPokemonIds[inspectSolutionsModal.row]?.[inspectSolutionsModal.col] || [])
+              .map(id => pokemonByIdMap.get(id) || { id, name: getPokemonNameSync(id, languageId) || `#${id}` })
+        : [];
 
     let toastState: ToastState = {
         message: '',
@@ -191,6 +199,7 @@
         hasWon = false;
         showEndModal = false;
         activeCellModal = null;
+        inspectSolutionsModal = null;
         guessesUsed = 0;
 
         try {
@@ -299,6 +308,7 @@
         isGameOver = true;
         hasWon = won;
         activeCellModal = null;
+        inspectSolutionsModal = null;
 
         const firstSampleId = board?.guaranteedSolutionIds?.[0]?.[0] || 1;
         const firstSampleName = getPokemonNameSync(firstSampleId, languageId) || `#${firstSampleId}`;
@@ -522,6 +532,13 @@
             {/if}
         </div>
 
+        <!-- Post-Loss Cell Inspection Hint -->
+        {#if canInspectSolutions}
+            <div class="sudoku-inspect-hint max-w-2xl mx-auto mb-5 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-center text-xs sm:text-sm font-semibold text-blue-800 dark:text-blue-200">
+                🔍 {l('sudoku_inspectCellsHint')}
+            </div>
+        {/if}
+
         <!-- Sudoku Grid Component -->
         <SudokuGrid
             gridSize={board.gridSize}
@@ -529,9 +546,15 @@
             colRestrictions={board.colRestrictions}
             {cells}
             {isGameOver}
+            {canInspectSolutions}
             {languageCode}
             on:cellClick={handleOpenCellModal}
             on:inspectPokemon={(e) => { selectedPokedexPokemon = e.detail; }}
+            on:inspectCellSolutions={(e) => {
+                if (canInspectSolutions) {
+                    inspectSolutionsModal = { row: e.detail.row, col: e.detail.col };
+                }
+            }}
         />
     </div>
 {/if}
@@ -552,6 +575,22 @@
     />
 {/if}
 
+<!-- Cell Solutions Inspection Modal (after loss when not unlimited guesses) -->
+{#if inspectSolutionsModal && board}
+    <SudokuCellSolutionsModal
+        rowIndex={inspectSolutionsModal.row}
+        colIndex={inspectSolutionsModal.col}
+        rowRestriction={board.rowRestrictions[inspectSolutionsModal.row]}
+        colRestriction={board.colRestrictions[inspectSolutionsModal.col]}
+        validPokemonList={inspectValidPokemonList}
+        {usedPokemonIds}
+        uniquePokemonOnly={settings.uniquePokemonOnly}
+        {languageCode}
+        on:inspectPokemon={(e) => { selectedPokedexPokemon = e.detail; }}
+        on:close={() => { inspectSolutionsModal = null; }}
+    />
+{/if}
+
 <!-- End Game Modal -->
 {#if showEndModal}
     <QuizEndModal
@@ -563,6 +602,7 @@
         gameMode="score"
         isDailyChallenge={isDailyMode}
         showAnswerOnWin={false}
+        showViewRunButton={!hasWon && !settings.unlimitedGuesses}
         on:home={onBackToHub}
         on:changeSettings={onBackToSettings}
         on:retry={() => startNewGame(true)}

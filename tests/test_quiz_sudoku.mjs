@@ -218,7 +218,7 @@ export async function runSudokuQuizTests() {
             await setViewport(cdp, DESKTOP_VIEWPORTS[0]);
         });
 
-        await runner.test('sudoku-daily-mode-and-dark-mode', 'Daily Mode (3x3, seeded, 10 guesses) & Dark Mode styling verification', async () => {
+        await runner.test('sudoku-daily-mode-and-dark-mode', 'Daily Mode (3x3, seeded, 12 guesses) & Dark Mode styling verification', async () => {
             await navigateHome(cdp);
             await evalJS(cdp, `localStorage.clear()`);
 
@@ -242,6 +242,9 @@ export async function runSudokuQuizTests() {
                 return call?.data || null;
             })()`);
             assert.equal(dailyBoard1.gridSize, 3, 'Daily Sudoku must be 3x3');
+
+            const dailyGuessesBadge = await evalJS(cdp, `document.querySelector('.sudoku-guesses-badge')?.textContent?.trim() || ''`);
+            assert.ok(dailyGuessesBadge.includes('12'), `Daily Sudoku must start with 12 guesses (3 errors allowed), got: ${dailyGuessesBadge}`);
 
             // Verify dark mode styles on Sudoku cells & headers
             const darkStyles = await evalJS(cdp, `(() => {
@@ -277,6 +280,56 @@ export async function runSudokuQuizTests() {
 
             // Reset dark mode back to light mode
             await evalJS(cdp, `localStorage.clear()`);
+        });
+
+        await runner.test('sudoku-loss-inspect-cell-solutions', 'Post-loss cell inspection: clicking empty or error cells shows all valid Pokémon when not in unlimited mode', async () => {
+            await openGameSettings(cdp, 'PokéSudoku');
+            await evalJS(cdp, `document.querySelector('input[name="sudokuGameMode"][value="normal"]')?.click()`);
+            await sleep(80);
+            await evalJS(cdp, `window.__apiLog = []`);
+            await evalJS(cdp, `document.querySelector('.start-button').click()`);
+            await waitFor(cdp, `document.querySelectorAll('.sudoku-cell').length === 9`);
+
+            const boardData = await evalJS(cdp, `(() => {
+                const call = [...(window.__apiLog || [])].reverse().find(l => l.url.includes('/api/sudoku/board'));
+                return call?.data || null;
+            })()`);
+            const validIds00 = new Set(boardData.cellValidPokemonIds[0][0]);
+            let invalidId = 1;
+            while (validIds00.has(invalidId) && invalidId < 1025) invalidId++;
+
+            // Exhaust all 10 guesses on cell (0, 0) with an invalid Pokémon
+            for (let i = 0; i < 10; i++) {
+                await evalJS(cdp, `document.querySelector('.sudoku-cell[data-cell="0-0"]').click()`);
+                await waitFor(cdp, `document.querySelector('.sudoku-search-modal')`);
+                await evalJS(cdp, `(() => {
+                    const input = document.querySelector('.sudoku-autocomplete-wrapper input.text-input');
+                    input.value = String(${invalidId});
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                })()`);
+                await waitFor(cdp, `document.querySelector('.sudoku-picker-item[data-pokemon-id="${invalidId}"]')`);
+                await evalJS(cdp, `document.querySelector('.sudoku-picker-item[data-pokemon-id="${invalidId}"]').click()`);
+                await waitFor(cdp, `!document.querySelector('.sudoku-search-modal')`);
+            }
+
+            await waitFor(cdp, `document.querySelector('.modal-content.lose')`);
+            await evalJS(cdp, `document.querySelector('.view-run-btn')?.click()`);
+            await waitFor(cdp, `!document.querySelector('.modal-content.lose') && Boolean(document.querySelector('.sudoku-inspect-hint'))`);
+
+            // Click error cell (0, 0) -> should open solutions modal with all valid candidates for (0, 0)
+            await evalJS(cdp, `document.querySelector('.sudoku-cell[data-cell="0-0"]').click()`);
+            await waitFor(cdp, `document.querySelector('.sudoku-solutions-modal')`);
+            const count00 = await evalJS(cdp, `document.querySelectorAll('.sudoku-solution-item').length`);
+            assert.equal(count00, boardData.cellValidPokemonIds[0][0].length, 'Error cell modal must list every valid Pokémon for (0, 0)');
+            await evalJS(cdp, `document.querySelector('.sudoku-solutions-close').click()`);
+            await waitFor(cdp, `!document.querySelector('.sudoku-solutions-modal')`);
+
+            // Click empty cell (0, 1) -> should open solutions modal with all valid candidates for (0, 1)
+            await evalJS(cdp, `document.querySelector('.sudoku-cell[data-cell="0-1"]').click()`);
+            await waitFor(cdp, `document.querySelector('.sudoku-solutions-modal')`);
+            const count01 = await evalJS(cdp, `document.querySelectorAll('.sudoku-solution-item').length`);
+            assert.equal(count01, boardData.cellValidPokemonIds[0][1].length, 'Empty cell modal must list every valid Pokémon for (0, 1)');
+            await evalJS(cdp, `document.querySelector('.sudoku-solutions-close').click()`);
         });
 
         await runner.test('api-clean', 'Zero API/network/console/runtime errors in PokéSudoku Quiz suite', async () => {

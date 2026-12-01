@@ -2,7 +2,7 @@
     /**
      * @brief Sudoku (PokéSudoku) Quiz Settings configuration panel
      * @description Supports three game modes:
-     *              - Daily: 3x3, guaranteed solvable, 10 guesses
+     *              - Daily: 3x3, guaranteed solvable, 12 guesses
      *              - Normal: 3x3, guaranteed solvable, 10 guesses (training)
      *              - Custom: user chooses grid size (2x2 to 5x5), unlimited guesses, timer,
      *                        soft lock guard, single answers only, and allowed restriction categories
@@ -97,7 +97,7 @@
             gameMode: effectiveMode,
             gridSize: isStandard3x3 ? 3 : (gridSize as SudokuGridSize),
             unlimitedGuesses: isStandard3x3 ? false : unlimitedGuesses,
-            guessLimit: isStandard3x3 ? 10 : guessLimit,
+            guessLimit: isDaily ? 12 : effectiveMode === 'normal' ? 10 : guessLimit,
             hasTimeLimit: isStandard3x3 ? false : hasTimeLimit,
             timeLimit: timeLimit,
             softLockGuard: isStandard3x3 ? true : softLockGuard,
@@ -222,7 +222,7 @@
                         </div>
                         <ul class="text-xs leading-relaxed text-blue-800 dark:text-blue-200 list-disc list-inside space-y-1">
                             <li>{l('sudoku_gridSize')}: <strong>3×3 (9 cells)</strong></li>
-                            <li>{l('sudoku_guessLimit')}: <strong>10</strong></li>
+                            <li>{l('sudoku_guessLimit')}: <strong>{gameMode === 'daily' ? 12 : 10}</strong></li>
                             <li>{l('sudoku_softLockGuard')}: <strong>ON</strong></li>
                             <li>{l('sudoku_uniquePokemonOnly')}: <strong>ON</strong></li>
                         </ul>

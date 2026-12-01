@@ -16,11 +16,13 @@
     export let colRestrictions: SudokuRestriction[] = [];
     export let cells: SudokuCellState[][] = [];
     export let isGameOver: boolean = false;
+    export let canInspectSolutions: boolean = false;
     export let languageCode: string = 'en';
 
     const dispatch = createEventDispatcher<{
         cellClick: { row: number; col: number; cell: SudokuCellState };
         inspectPokemon: { id: number; name: string };
+        inspectCellSolutions: { row: number; col: number; cell: SudokuCellState };
     }>();
 
     function l(key: LabelKey): string {
@@ -37,8 +39,10 @@
 
     function handleCellClick(row: number, col: number, cell: SudokuCellState): void {
         if (isGameOver) {
-            if (cell.pokemonId && cell.pokemonName) {
+            if (cell.isValid === true && cell.pokemonId && cell.pokemonName) {
                 dispatch('inspectPokemon', { id: cell.pokemonId, name: cell.pokemonName });
+            } else if (canInspectSolutions && cell.isValid !== true) {
+                dispatch('inspectCellSolutions', { row, col, cell });
             }
             return;
         }
@@ -128,13 +132,28 @@
                             <span class="text-[10px] font-extrabold uppercase text-red-600 dark:text-red-300 mt-0.5">
                                 ↻ {l('sudoku_retryCell')}
                             </span>
+                        {:else if cell.isValid === false && isGameOver && canInspectSolutions}
+                            <span class="text-[10px] font-extrabold uppercase text-red-600 dark:text-red-300 mt-0.5">
+                                🔍 {l('sudoku_viewValidPokemon')}
+                            </span>
                         {/if}
-                    {:else}
+                    {:else if !isGameOver}
                         <div class="flex flex-col items-center justify-center text-gray-400 dark:text-gray-500 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors">
                             <span class="text-2xl sm:text-3xl font-light leading-none">+</span>
                             <span class="text-[10px] font-semibold mt-1 opacity-80">
                                 {l('sudoku_clickCellToFill')}
                             </span>
+                        </div>
+                    {:else if canInspectSolutions}
+                        <div class="flex flex-col items-center justify-center transition-colors {cell.isValid === false ? 'text-red-500 dark:text-red-400 group-hover:text-red-600' : 'text-blue-500 dark:text-blue-400 group-hover:text-blue-600'}">
+                            <span class="text-xl sm:text-2xl leading-none">🔍</span>
+                            <span class="text-[10px] font-bold mt-1 text-center leading-tight">
+                                {l('sudoku_viewValidPokemon')}
+                            </span>
+                        </div>
+                    {:else}
+                        <div class="flex flex-col items-center justify-center text-gray-300 dark:text-gray-600">
+                            <span class="text-xl font-light leading-none">—</span>
                         </div>
                     {/if}
                 </button>

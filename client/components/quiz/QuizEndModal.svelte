@@ -28,6 +28,8 @@
     export let isDailyChallenge: boolean = false;
     /** Whether to display the answer section when the user wins */
     export let showAnswerOnWin: boolean = true;
+    /** Whether to display a View Run / View Board button on non-daily end modals */
+    export let showViewRunButton: boolean = false;
 
     let selectedPokedexPokemon: { id: number; name: string } | null = null;
 
@@ -178,6 +180,14 @@
                     {getLabel(languageCode, 'dailyViewRun')}
                 </button>
             {:else}
+                {#if showViewRunButton}
+                    <button
+                        on:click={handleClose}
+                        class="action-btn view-run-btn"
+                    >
+                        {getLabel(languageCode, 'dailyViewRun')}
+                    </button>
+                {/if}
                 <button
                     on:click={handleRetry}
                     class="action-btn retry-btn"

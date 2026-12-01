@@ -577,7 +577,7 @@ export function parseQuizSettingsFromUrl(searchStr?: string, hashStr?: string): 
             const isFixed3x3 = gameMode === 'daily' || gameMode === 'normal';
             const gridSize = (isFixed3x3 ? 3 : parseIntClamped(params.get('size') ?? params.get('gridSize'), 2, 5, def.gridSize)) as SudokuGridSize;
             const unlimitedGuesses = isFixed3x3 ? false : parseBool(params.get('unlimited') ?? params.get('unlimitedGuesses'), def.unlimitedGuesses);
-            const guessLimit = isFixed3x3 ? 10 : parseIntClamped(params.get('guessLimit') ?? params.get('guesses'), 3, 50, def.guessLimit);
+            const guessLimit = gameMode === 'daily' ? 12 : gameMode === 'normal' ? 10 : parseIntClamped(params.get('guessLimit') ?? params.get('guesses'), 3, 50, def.guessLimit);
             const hasTimeLimit = isFixed3x3 ? false : parseBool(params.get('timer') ?? params.get('hasTimeLimit'), def.hasTimeLimit);
             const timeLimit = parseIntClamped(params.get('time') ?? params.get('timeLimit'), 30, 600, def.timeLimit);
             const softLockGuard = isFixed3x3 ? true : parseBool(params.get('softLock') ?? params.get('softLockGuard'), def.softLockGuard);
